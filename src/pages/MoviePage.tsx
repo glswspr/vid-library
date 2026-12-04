@@ -105,6 +105,10 @@ export const MoviePage: FC = () => {
         </button>
       </div>
 
+      <div className="mb-5">
+        <VideoPlayer media={movie} />
+      </div>
+
       <div className="flex items-end gap-4 mb-8">
         {movie.posterUrl ? (
           <img
@@ -133,10 +137,6 @@ export const MoviePage: FC = () => {
             </p>
           )}
         </div>
-      </div>
-
-      <div className="mb-8">
-        <VideoPlayer media={movie} />
       </div>
 
       <MoreLikeThis media={movie} />

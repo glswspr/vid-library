@@ -323,6 +323,18 @@ export const TVShowPage: FC = () => {
         </button>
       </div>
 
+      <div className="mb-4">
+        <VideoPlayer
+          media={show}
+          season={currentSeason}
+          episode={currentEpisode}
+          hasNextEpisode={!!(nextSeasonNum && nextEpisodeNum)}
+          onAutoNext={() => {
+            if (nextSeasonNum && nextEpisodeNum) handleNextEpisode();
+          }}
+        />
+      </div>
+
       <div className="flex items-end gap-4 mb-5">
         {show.posterUrl ? (
           <img
@@ -344,18 +356,6 @@ export const TVShowPage: FC = () => {
             <ExpandableText text={show.description} maxChars={220} />
           ) : null}
         </div>
-      </div>
-
-      <div className="mb-4">
-        <VideoPlayer
-          media={show}
-          season={currentSeason}
-          episode={currentEpisode}
-          hasNextEpisode={!!(nextSeasonNum && nextEpisodeNum)}
-          onAutoNext={() => {
-            if (nextSeasonNum && nextEpisodeNum) handleNextEpisode();
-          }}
-        />
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-4 bg-slate-900/80 border border-slate-800 rounded-2xl p-5 mb-8">
