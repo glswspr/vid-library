@@ -2,34 +2,30 @@
  * Scroll helpers shared between the "Scroll To Video" button
  * (VideoPlayer) and the ScrollManager in App.tsx.
  *
- * Both use the same vertical-centering formula so that clicking an
- * episode thumbnail scrolls to the video player with identical
- * behaviour to the manual "Scroll To Video" button.
+ * The player sits at the top of the detail page (title, description and
+ * cast live below it), so both callers align the player's top edge just
+ * below the sticky navbar instead of vertically centring it.
  */
 
 const NAVBAR_HEIGHT = 64;
 
 /**
- * Scroll the window so that `el` is vertically centered in the
- * viewport area below the navbar.
+ * Scroll the window so that `el`'s top edge sits directly below the
+ * sticky navbar.
  */
 export function scrollToElement(el: HTMLElement): void {
   const rect = el.getBoundingClientRect();
-  const targetY =
-    window.scrollY +
-    rect.top -
-    (window.innerHeight - rect.height - NAVBAR_HEIGHT) / 2 -
-    NAVBAR_HEIGHT;
+  const targetY = window.scrollY + rect.top - NAVBAR_HEIGHT;
   window.scrollTo({ top: Math.max(0, targetY), behavior: 'smooth' });
 }
 
 /**
- * Scroll to the video player element (the inner iframe container).
- * Uses `data-video-player-inner` which is also targeted by the
- * "Scroll To Video" button via its containerRef.
+ * Scroll to the whole player card (title chrome, server row and frame).
+ * Uses `data-video-player-outer` so the server controls stay reachable
+ * after an episode change scrolls the card to the top.
  */
 export function scrollToVideoPlayer(): void {
-  const el = document.querySelector('[data-video-player-inner]');
+  const el = document.querySelector('[data-video-player-outer]');
   if (!el) return;
   scrollToElement(el as HTMLElement);
 }

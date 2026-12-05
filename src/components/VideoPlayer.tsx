@@ -190,7 +190,8 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
   const handleScrollToVideo = useCallback(() => {
     const el = containerRef.current;
     if (!el) return;
-    scrollToElement(el);
+    const card = el.closest('[data-video-player-outer]');
+    scrollToElement((card instanceof HTMLElement ? card : el));
   }, []);
 
   useEffect(() => {

@@ -7,7 +7,7 @@ import { VideoPlayer } from '../components/VideoPlayer';
 import { MoreLikeThis } from '../components/MoreLikeThis';
 import { Skeleton } from '../components/Skeleton';
 import { ArrowLeft, ChevronLeft, ChevronRight, Tv, Check, Bookmark, BookmarkCheck, Play, Eye, EyeOff, Calendar } from 'lucide-react';
-import { getAllWatchProgress, getWatchProgress, isInWatchlist, toggleWatchlist, markEpisodeWatched, markEpisodeUnwatched, updateProgressGenreForShow, updateProgressTitle } from '../utils/storage';
+import { getWatchProgress, isInWatchlist, toggleWatchlist, markEpisodeWatched, markEpisodeUnwatched, updateProgressGenreForShow, updateProgressTitle } from '../utils/storage';
 import { isTvDevice } from '../utils/tv';
 import { useEpisodeNavigation } from '../hooks/useEpisodeNavigation';
 import { WATCHED_THRESHOLD } from '../constants';
@@ -61,16 +61,6 @@ export const TVShowPage: FC = () => {
     ? show.seasons.find((s) => s.seasonNumber === currentSeason) || show.seasons[0]
     : undefined;
   const currentEp = activeSeasonData?.episodes.find((e) => e.episodeNumber === currentEpisode);
-
-  const resumeTarget = useMemo(() => {
-    if (!show) return null;
-    return getAllWatchProgress().find(
-      (p) => p.id === show.id && p.type === 'tv' && p.seasonNumber != null && p.episodeNumber != null,
-    ) || null;
-  }, [show, epRefreshKey]);
-  const isOnResumeTarget = resumeTarget != null &&
-    resumeTarget.seasonNumber === currentSeason &&
-    resumeTarget.episodeNumber === currentEpisode;
 
   const episodeCards = useMemo(() => {
     if (!activeSeasonData) return [];
@@ -377,17 +367,6 @@ export const TVShowPage: FC = () => {
         </div>
 
         <div className="flex items-center gap-3">
-          {resumeTarget && !isOnResumeTarget && (
-            <button
-              type="button"
-              onClick={() => navigate(`/tv/${id}/season/${resumeTarget.seasonNumber}/episode/${resumeTarget.episodeNumber}`)}
-              className="flex items-center gap-2 px-5 py-3 bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-slate-950 font-bold text-sm rounded-xl shadow-lg shadow-cyan-500/20 transition-all cursor-pointer"
-            >
-              <Play className="w-5 h-5 fill-current" />
-              Resume S{resumeTarget.seasonNumber} E{resumeTarget.episodeNumber}
-            </button>
-          )}
-
           {prevSeasonNum && prevEpisodeNum && (
             <button
               type="button"

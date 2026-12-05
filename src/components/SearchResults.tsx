@@ -74,7 +74,7 @@ export const SearchResults: FC<SearchResultsProps> = ({ results, onSelect, selec
 
   return (
     <div
-      className="w-full max-w-3xl mx-auto bg-slate-900/90 border-2 border-slate-700/60 rounded-2xl overflow-hidden shadow-2xl shadow-black/30 backdrop-blur"
+      className="w-full max-w-3xl mx-auto bg-slate-900/90 border-2 border-slate-700/60 rounded-2xl overflow-y-auto max-h-[70vh] shadow-2xl shadow-black/30 backdrop-blur"
       role="listbox"
       aria-label="Search results"
       aria-live="polite"
