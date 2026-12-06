@@ -80,33 +80,37 @@ export const MoviePage: FC = () => {
   }
 
   return (
-    <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-      <div className="flex items-center justify-between mb-4">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-2 text-slate-400 hover:text-cyan-400 text-sm font-medium transition-colors"
-        >
-          <ArrowLeft className="w-5 h-5" /> Back
-        </Link>
-
-        <button
-          type="button"
-          onClick={handleToggleList}
-          aria-pressed={inList}
-          aria-label={inList ? 'Remove from My List' : 'Add to My List'}
-          className={`inline-flex items-center gap-2 px-4 py-2 rounded-xl border-2 font-bold text-sm transition-all cursor-pointer ${
-            inList
-              ? 'bg-cyan-500/15 border-cyan-500 text-cyan-300'
-              : 'bg-slate-800/60 border-slate-700 text-slate-300 hover:border-cyan-500 hover:text-slate-100'
-          }`}
-        >
-          {inList ? <BookmarkCheck className="w-5 h-5" /> : <Bookmark className="w-5 h-5" />}
-          {inList ? 'In My List' : 'My List'}
-        </button>
-      </div>
-
+    <div className="max-w-[90rem] mx-auto px-3 sm:px-6 lg:px-8 pt-2 pb-6">
       <div className="mb-5">
-        <VideoPlayer media={movie} />
+        <VideoPlayer
+          media={movie}
+          leadingAction={
+            <Link
+              to="/"
+              aria-label="Back"
+              title="Back"
+              className="inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-xl bg-slate-800 border-2 border-slate-700 text-slate-300 hover:border-cyan-500 hover:text-white transition-colors cursor-pointer"
+            >
+              <ArrowLeft className="w-5 h-5" />
+            </Link>
+          }
+          trailingAction={
+            <button
+              type="button"
+              onClick={handleToggleList}
+              aria-pressed={inList}
+              aria-label={inList ? 'Remove from My List' : 'Add to My List'}
+              title={inList ? 'Remove from My List' : 'Add to My List'}
+              className={`inline-flex items-center justify-center w-11 h-11 shrink-0 rounded-xl border-2 transition-colors cursor-pointer ${
+                inList
+                  ? 'bg-cyan-500/15 border-cyan-500 text-cyan-300'
+                  : 'bg-slate-800 border-slate-700 text-slate-300 hover:border-cyan-500 hover:text-white'
+              }`}
+            >
+              {inList ? <BookmarkCheck className="w-5 h-5" /> : <Bookmark className="w-5 h-5" />}
+            </button>
+          }
+        />
       </div>
 
       <div className="flex items-end gap-4 mb-8">

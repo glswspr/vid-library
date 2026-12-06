@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
-import type { FC } from 'react';
+import type { FC, ReactNode } from 'react';
 import type { MediaItem } from '../types';
 import { getProvider, PROVIDERS } from '../providers';
 import {
@@ -19,7 +19,7 @@ import {
   setShowDefaultProvider,
   removeShowDefaultProvider,
 } from '../utils/settings';
-import { AlertTriangle, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, Check, Star, Maximize, Minimize, Crosshair, Pin } from 'lucide-react';
+import { AlertTriangle, RefreshCw, ChevronLeft, ChevronRight, ChevronDown, ChevronUp, Check, Maximize, Minimize, Crosshair, Pin } from 'lucide-react';
 import type { ProviderId } from '../types';
 import { IFRAME_LOAD_TIMEOUT } from '../constants';
 import { scrollToElement } from '../utils/scroll';
@@ -33,6 +33,10 @@ interface VideoPlayerProps {
   /** True when a further episode exists, so the end card offers "Next episode". */
   hasNextEpisode?: boolean;
   onAutoNext?: () => void;
+  /** Compact navigation rendered at the top of the left rail. */
+  leadingAction?: ReactNode;
+  /** Compact page action rendered at the top of the right rail. */
+  trailingAction?: ReactNode;
 }
 
 /**
@@ -46,7 +50,7 @@ const PROVIDER_NAMES = Object.fromEntries(
 /** The player box is always 16:9; the sizing effect quotes it every resize. */
 const IFRAME_ASPECT_RATIO = 16 / 9;
 
-export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasNextEpisode, onAutoNext }) => {
+export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasNextEpisode, onAutoNext, leadingAction, trailingAction }) => {
   const [settings] = useSettings();
   const [providerId, setProviderId] = useState<ProviderId>(() => resolveDefaultProvider(media.id));
   const [hasError, setHasError] = useState<boolean>(false);
@@ -64,31 +68,26 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
   useEffect(() => {
     const updateContainerSize = () => {
       const outerEl = document.querySelector('[data-video-player-outer]');
-      const chromeEl = document.querySelector('[data-video-player-chrome]');
-      if (!outerEl || !chromeEl) {
-        const maxWidth = window.innerWidth - 96;
-        const maxHeight = window.innerHeight - 96;
-        let width: number;
-        let height: number;
-        if (maxWidth / maxHeight > IFRAME_ASPECT_RATIO) {
-          height = maxHeight;
-          width = height * IFRAME_ASPECT_RATIO;
-        } else {
-          width = maxWidth;
-          height = width / IFRAME_ASPECT_RATIO;
-        }
-        setContainerWidth(`${Math.round(width)}px`);
-        setContainerHeight(`${Math.round(height)}px`);
-        return;
-      }
-      const outerRect = outerEl.getBoundingClientRect();
-      const chromeRect = chromeEl.getBoundingClientRect();
+      const columnEl = document.querySelector('[data-video-player-column]');
+      const compactEl = document.querySelector('[data-video-player-compact]');
       const navbarHeight = 64;
-      const availableHeight = window.innerHeight - navbarHeight - outerRect.top + chromeRect.top;
-      // Never wider than the card's own content box: `innerWidth - 48` ignored
-      // the padding on narrow screens and pushed the frame past the card.
-      const cardInnerWidth = outerRect.width - 24;
-      const maxWidth = Math.max(200, Math.min(window.innerWidth - 48, cardInnerWidth));
+      const outerRect = outerEl?.getBoundingClientRect();
+
+      // The card starts directly under the navbar. While the page is scrolled
+      // the frame must still fit one viewport, so never measure a top edge
+      // above the navbar.
+      const top = Math.max(navbarHeight, outerRect?.top ?? navbarHeight) + 8;
+      // The compact control row sits under the frame on narrow screens only.
+      const compactHeight = compactEl instanceof HTMLElement && compactEl.offsetHeight > 0
+        ? compactEl.offsetHeight + 8
+        : 0;
+
+      const availableHeight = Math.max(200, window.innerHeight - top - 24 - compactHeight);
+      // The column already excludes the side rails when they are shown.
+      const columnWidth = columnEl instanceof HTMLElement ? columnEl.clientWidth : 0;
+      const fallbackWidth = outerRect ? outerRect.width - 24 : window.innerWidth - 48;
+      const maxWidth = Math.max(200, columnWidth || fallbackWidth);
+
       let width: number;
       let height: number;
       if (maxWidth / availableHeight > IFRAME_ASPECT_RATIO) {
@@ -102,13 +101,25 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
       setContainerHeight(`${Math.round(height)}px`);
     };
     updateContainerSize();
+    // The first paint can be measured before a scrollbar or the compact
+    // control row has settled, which would leave the frame a few pixels too
+    // wide. Re-measure on the next frame and whenever the column changes size.
+    const raf = requestAnimationFrame(updateContainerSize);
+    const column = document.querySelector('[data-video-player-column]');
+    const observer = column instanceof HTMLElement ? new ResizeObserver(updateContainerSize) : null;
+    observer?.observe(column as HTMLElement);
     window.addEventListener('resize', updateContainerSize);
-    return () => window.removeEventListener('resize', updateContainerSize);
+    return () => {
+      cancelAnimationFrame(raf);
+      observer?.disconnect();
+      window.removeEventListener('resize', updateContainerSize);
+    };
   }, []);
 
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const serverMenuRef = useRef<HTMLDivElement>(null);
+  const compactMenuRef = useRef<HTMLDivElement>(null);
   const manualOverrideRef = useRef(false);
   const overrideForIdRef = useRef<string>(media.id);
   const autoFallbackCountRef = useRef(0);
@@ -155,7 +166,10 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
   useEffect(() => {
     if (!serverMenuOpen) return;
     const onDown = (e: MouseEvent | TouchEvent) => {
-      if (serverMenuRef.current && !serverMenuRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      const insideRail = serverMenuRef.current?.contains(target);
+      const insideCompact = compactMenuRef.current?.contains(target);
+      if (!insideRail && !insideCompact) {
         setServerMenuOpen(false);
       }
     };
@@ -411,149 +425,103 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
     setReloadNonce((n) => n + 1);
   }, []);
 
+  const renderServerMenu = (className: string) => {
+    if (!serverMenuOpen) return null;
+    return (
+      <div
+        role="menu"
+        className={`absolute z-30 max-h-[60vh] overflow-y-auto rounded-xl bg-slate-800 border border-slate-700 shadow-2xl py-1 ${className}`}
+      >
+        {serverOrder.map((id, index) => {
+          const isMissing = missingProviders.has(id);
+          // If nothing is playable the list is stale, so keep every row
+          // clickable rather than trapping the user with no server.
+          const isDisabled = isMissing && usableOrder.length > 0;
+          return (
+            <button
+              key={id}
+              type="button"
+              role="menuitemradio"
+              aria-checked={id === providerId}
+              aria-disabled={isDisabled || undefined}
+              disabled={isDisabled}
+              title={isMissing ? 'This server does not have this title' : undefined}
+              onClick={() => {
+                if (isDisabled) return;
+                if (id !== providerId) handleProviderChange(id);
+                setServerMenuOpen(false);
+              }}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 text-left text-sm ${
+                isDisabled
+                  ? 'text-slate-500 opacity-50 cursor-not-allowed'
+                  : id === providerId
+                    ? 'bg-cyan-500/15 text-cyan-300 cursor-pointer'
+                    : 'text-slate-200 hover:bg-slate-700/60 cursor-pointer'
+              }`}
+            >
+              <span className="text-xs text-slate-500 w-14 shrink-0">Server {index + 1}</span>
+              <span className="font-semibold">{PROVIDER_NAMES[id]}</span>
+              {isMissing && (
+                <span className="ml-auto text-[10px] uppercase tracking-wide text-slate-500">
+                  Not available
+                </span>
+              )}
+              {!isMissing && id === providerId && <Check className="w-4 h-4 ml-auto" />}
+            </button>
+          );
+        })}
+      </div>
+    );
+  };
+
   return (
-    <div data-video-player-outer className="w-full bg-slate-900 rounded-2xl border border-slate-800 p-3 sm:p-4 shadow-2xl">
-      <div data-video-player-chrome className="flex items-center gap-3 mb-3">
-        <div>
-          <h2 className="text-base sm:text-lg font-bold text-white line-clamp-1">
-            {media.title}
-          </h2>
-          <div className="flex items-center gap-2 mt-0.5 flex-wrap">
-            <span className="text-xs text-slate-400">
-              {media.type === 'tv' ? 'TV Series' : 'Movie'}
-            </span>
-            {media.year && <span className="text-xs text-slate-500">• {media.year}</span>}
-            {media.duration && (
-              <span className="text-xs text-slate-500">• {media.duration}</span>
-            )}
-            {media.rating && (
-              <span className="text-xs text-amber-400 font-semibold flex items-center gap-1">
-                <Star className="w-3 h-3 fill-current" />
-                {media.rating}
-              </span>
-            )}
+    <div data-video-player-outer className="w-full bg-slate-900 rounded-2xl border border-slate-800 p-2 sm:p-3 shadow-2xl">
+      <div className="flex items-stretch gap-2 sm:gap-3">
+        {/* Left rail: page navigation, then the server picker. */}
+        <div className="hidden lg:flex w-12 xl:w-14 shrink-0 flex-col items-center gap-2">
+          {leadingAction}
+          <span className="h-px w-6 bg-slate-800" aria-hidden="true" />
+          <div className="relative flex flex-col items-center gap-2" ref={serverMenuRef}>
+            <button
+              type="button"
+              onClick={() => cycleServer(-1)}
+              aria-label="Previous server"
+              title="Previous server"
+              className="w-11 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
+            >
+              <ChevronUp className="w-5 h-5" />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setServerMenuOpen((o) => !o)}
+              aria-label="Choose server"
+              aria-haspopup="menu"
+              aria-expanded={serverMenuOpen}
+              title={`${currentServerLabel}: ${PROVIDER_NAMES[providerId]}`}
+              className="w-11 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 hover:border-slate-600 flex flex-col items-center justify-center cursor-pointer"
+            >
+              <span className="text-[11px] font-bold leading-none">{currentServerIndex + 1}</span>
+              <ChevronDown className={`w-3.5 h-3.5 mt-0.5 text-slate-400 transition-transform ${serverMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            <button
+              type="button"
+              onClick={() => cycleServer(1)}
+              aria-label="Next server"
+              title="Next server"
+              className="w-11 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
+            >
+              <ChevronDown className="w-5 h-5" />
+            </button>
+
+            {renderServerMenu('left-full top-0 ml-2 w-64')}
           </div>
         </div>
-      </div>
-      <div className="mb-3 flex flex-col gap-1.5 sm:flex-row sm:items-center">
-        <div className="relative flex items-center gap-1.5 sm:flex-1" ref={serverMenuRef}>
-          <button
-            type="button"
-            onClick={() => cycleServer(-1)}
-            aria-label="Previous server"
-            className="w-10 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
-          >
-            <ChevronLeft className="w-5 h-5" />
-          </button>
 
-          <button
-            type="button"
-            onClick={() => setServerMenuOpen((o) => !o)}
-            aria-label="Choose server"
-            aria-haspopup="menu"
-            aria-expanded={serverMenuOpen}
-            className="flex-1 min-w-0 flex items-center justify-center gap-2 h-11 px-3 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 hover:border-slate-600 font-bold text-sm cursor-pointer"
-          >
-            <span className="truncate">{currentServerLabel}</span>
-            <span className="text-xs text-cyan-400 font-medium truncate hidden sm:inline">{PROVIDER_NAMES[providerId]}</span>
-            <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${serverMenuOpen ? 'rotate-180' : ''}`} />
-          </button>
-
-          {serverMenuOpen && (
-            <div
-              role="menu"
-              className="absolute left-0 right-0 top-full mt-1.5 z-30 max-h-72 overflow-y-auto rounded-xl bg-slate-800 border border-slate-700 shadow-2xl py-1"
-            >
-              {serverOrder.map((id, index) => {
-                const isMissing = missingProviders.has(id);
-                // If nothing is playable the list is stale, so keep every row
-                // clickable rather than trapping the user with no server.
-                const isDisabled = isMissing && usableOrder.length > 0;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    role="menuitemradio"
-                    aria-checked={id === providerId}
-                    aria-disabled={isDisabled || undefined}
-                    disabled={isDisabled}
-                    title={isMissing ? 'This server does not have this title' : undefined}
-                    onClick={() => {
-                      if (isDisabled) return;
-                      if (id !== providerId) handleProviderChange(id);
-                      setServerMenuOpen(false);
-                    }}
-                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-left text-sm ${
-                      isDisabled
-                        ? 'text-slate-500 opacity-50 cursor-not-allowed'
-                        : id === providerId
-                          ? 'bg-cyan-500/15 text-cyan-300 cursor-pointer'
-                          : 'text-slate-200 hover:bg-slate-700/60 cursor-pointer'
-                    }`}
-                  >
-                    <span className="text-xs text-slate-500 w-14 shrink-0">Server {index + 1}</span>
-                    <span className="font-semibold">{PROVIDER_NAMES[id]}</span>
-                    {isMissing && (
-                      <span className="ml-auto text-[10px] uppercase tracking-wide text-slate-500">
-                        Not available
-                      </span>
-                    )}
-                    {!isMissing && id === providerId && <Check className="w-4 h-4 ml-auto" />}
-                  </button>
-                );
-              })}
-            </div>
-          )}
-
-          <button
-            type="button"
-            onClick={() => cycleServer(1)}
-            aria-label="Next server"
-            className="w-10 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
-          >
-            <ChevronRight className="w-5 h-5" />
-          </button>
-        </div>
-
-        <div className="flex items-center gap-1.5 sm:shrink-0">
-          <button
-            type="button"
-            onClick={togglePin}
-            aria-label={pinned ? 'Unpin server for this show' : 'Always use this server for this show'}
-            aria-pressed={pinned}
-            title={pinned ? 'Unpin server for this show' : 'Always use this server for this show'}
-            className={`w-10 h-11 shrink-0 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
-              pinned
-                ? 'bg-cyan-500/15 border-cyan-500 text-cyan-300'
-                : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'
-            }`}
-          >
-            {pinned ? <Pin className="w-4 h-4 fill-current" /> : <Pin className="w-4 h-4" />}
-          </button>
-
-          <DownloadMenu media={media} type={media.type} season={season} episode={episode} />
-
-          <button
-            type="button"
-            onClick={toggleFullscreen}
-            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
-            className="w-10 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
-          >
-            {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
-          </button>
-
-          <button
-            type="button"
-            onClick={handleScrollToVideo}
-            aria-label="Scroll to video"
-            className="w-10 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
-          >
-            <Crosshair className="w-5 h-5" />
-          </button>
-        </div>
-      </div>
-
-      <div ref={containerRef} onDoubleClick={toggleFullscreen} data-video-player-inner className="relative bg-slate-950 rounded-xl overflow-hidden border border-slate-800 mx-auto" style={{ width: containerWidth, height: containerHeight }}>
+        {/* Center column: the frame itself, plus controls on narrow screens. */}
+        <div data-video-player-column className="flex-1 min-w-0 flex flex-col items-center">
+          <div ref={containerRef} onDoubleClick={toggleFullscreen} data-video-player-inner className="relative bg-slate-950 rounded-xl overflow-hidden border border-slate-800 mx-auto" style={{ width: containerWidth, height: containerHeight }}>
         {hasError ? (
           <div className="absolute inset-0 flex flex-col items-center justify-center p-6 text-center bg-slate-950/95 z-20">
             <div className="w-12 h-12 rounded-full bg-rose-500/10 text-rose-400 flex items-center justify-center mb-3 border border-rose-500/20">
@@ -641,6 +609,130 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
             )}
           </>
         )}
+          </div>
+
+          {/* Narrow screens have no side gutters, so the same controls sit in
+              two compact rows under the frame. */}
+          <div data-video-player-compact className="lg:hidden mt-2 w-full flex flex-col gap-2">
+            <div className="flex items-center gap-1.5">
+              {leadingAction}
+              <div className="relative flex items-center gap-1.5 flex-1 min-w-0" ref={compactMenuRef}>
+                <button
+                  type="button"
+                  onClick={() => cycleServer(-1)}
+                  aria-label="Previous server"
+                  className="w-10 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setServerMenuOpen((o) => !o)}
+                  aria-label="Choose server"
+                  aria-haspopup="menu"
+                  aria-expanded={serverMenuOpen}
+                  className="flex-1 min-w-0 flex items-center justify-center gap-2 h-11 px-3 rounded-xl bg-slate-800 text-slate-200 border border-slate-700 hover:border-slate-600 font-bold text-sm cursor-pointer"
+                >
+                  <span className="truncate">{currentServerLabel}</span>
+                  <span className="text-xs text-cyan-400 font-medium truncate hidden sm:inline">{PROVIDER_NAMES[providerId]}</span>
+                  <ChevronDown className={`w-4 h-4 text-slate-400 shrink-0 transition-transform ${serverMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => cycleServer(1)}
+                  aria-label="Next server"
+                  className="w-10 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+
+                {renderServerMenu('left-0 right-0 top-full mt-1.5 w-full')}
+              </div>
+              {trailingAction}
+            </div>
+
+            <div className="flex items-center justify-center gap-1.5">
+              <button
+                type="button"
+                onClick={togglePin}
+                aria-label={pinned ? 'Unpin server for this show' : 'Always use this server for this show'}
+                aria-pressed={pinned}
+                title={pinned ? 'Unpin server for this show' : 'Always use this server for this show'}
+                className={`w-10 h-11 shrink-0 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
+                  pinned
+                    ? 'bg-cyan-500/15 border-cyan-500 text-cyan-300'
+                    : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'
+                }`}
+              >
+                {pinned ? <Pin className="w-4 h-4 fill-current" /> : <Pin className="w-4 h-4" />}
+              </button>
+
+              <DownloadMenu media={media} type={media.type} season={season} episode={episode} />
+
+              <button
+                type="button"
+                onClick={toggleFullscreen}
+                aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+                className="w-10 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
+              >
+                {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
+              </button>
+
+              <button
+                type="button"
+                onClick={handleScrollToVideo}
+                aria-label="Scroll to video"
+                className="w-10 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
+              >
+                <Crosshair className="w-5 h-5" />
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Right rail: page action, then the player controls. */}
+        <div className="hidden lg:flex w-12 xl:w-14 shrink-0 flex-col items-center gap-2">
+          {trailingAction}
+          <span className="h-px w-6 bg-slate-800" aria-hidden="true" />
+          <button
+            type="button"
+            onClick={togglePin}
+            aria-label={pinned ? 'Unpin server for this show' : 'Always use this server for this show'}
+            aria-pressed={pinned}
+            title={pinned ? 'Unpin server for this show' : 'Always use this server for this show'}
+            className={`w-11 h-11 shrink-0 rounded-xl border flex items-center justify-center cursor-pointer transition-colors ${
+              pinned
+                ? 'bg-cyan-500/15 border-cyan-500 text-cyan-300'
+                : 'bg-slate-800 border-slate-700 text-slate-400 hover:text-white hover:border-slate-600'
+            }`}
+          >
+            {pinned ? <Pin className="w-4 h-4 fill-current" /> : <Pin className="w-4 h-4" />}
+          </button>
+
+          <DownloadMenu media={media} type={media.type} season={season} episode={episode} />
+
+          <button
+            type="button"
+            onClick={toggleFullscreen}
+            aria-label={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            title={isFullscreen ? 'Exit fullscreen' : 'Enter fullscreen'}
+            className="w-11 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
+          >
+            {isFullscreen ? <Minimize className="w-5 h-5" /> : <Maximize className="w-5 h-5" />}
+          </button>
+
+          <button
+            type="button"
+            onClick={handleScrollToVideo}
+            aria-label="Scroll to video"
+            title="Scroll to video"
+            className="w-11 h-11 shrink-0 rounded-xl bg-slate-800 text-slate-300 border border-slate-700 hover:text-white hover:border-slate-600 flex items-center justify-center cursor-pointer"
+          >
+            <Crosshair className="w-5 h-5" />
+          </button>
+        </div>
       </div>
     </div>
   );
