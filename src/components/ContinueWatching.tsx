@@ -6,6 +6,7 @@ import { getAllWatchProgress, updateProgressPoster, updateProgressRating, update
 import { getPosterUrl, getRatingUrl, getGenre, getTitle } from '../utils/posters';
 import { getTVShowDetails } from '../services/catalog';
 import { Play, Clock, ChevronLeft, ChevronRight, X } from 'lucide-react';
+import { HOME_CARD_WIDTH } from './cardSize';
 
 interface ContinueWatchingItem extends WatchProgress {
   nextEpisode?: Episode | null;
@@ -196,10 +197,10 @@ export const ContinueWatching: FC = () => {
           <Clock className="w-6 h-6 text-cyan-400" />
           <h2 className="text-xl font-bold text-white tracking-tight">Continue Watching</h2>
         </div>
-        <div className="flex gap-4 overflow-hidden">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="w-36 sm:w-40 md:w-44 lg:w-48 shrink-0">
-              <div className="aspect-video w-full bg-slate-800/60 rounded-xl animate-pulse mb-2" />
+        <div className="flex gap-3 overflow-hidden">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className={`${HOME_CARD_WIDTH} shrink-0`}>
+              <div className="aspect-[2/3] w-full bg-slate-800/60 rounded-xl animate-pulse mb-2" />
               <div className="h-3 w-3/4 bg-slate-800/60 rounded animate-pulse" />
             </div>
           ))}
@@ -240,7 +241,7 @@ export const ContinueWatching: FC = () => {
       <div className="relative">
         <div
           ref={scrollerRef}
-          className="flex gap-4 overflow-x-auto pb-2 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+          className="flex gap-3 overflow-x-auto pb-2 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
         >
           {items.flatMap((item) => {
             const targetUrl = item.type === 'movie'
@@ -270,12 +271,12 @@ export const ContinueWatching: FC = () => {
 
             if (!showNextEpisodeCard) {
               cards.push(
-                <div key={`cw_${item.id}_${item.seasonNumber}_${item.episodeNumber}`} className="group relative w-36 sm:w-40 md:w-44 lg:w-48 shrink-0 snap-start">
+                <div key={`cw_${item.id}_${item.seasonNumber}_${item.episodeNumber}`} className={`group relative ${HOME_CARD_WIDTH} shrink-0 snap-start`}>
                   <Link
                     to={targetUrl}
                     className="relative bg-slate-800/40 rounded-xl overflow-hidden border-2 border-slate-700/50 hover:border-cyan-500/50 transition-all flex flex-col"
                   >
-                    <div className="aspect-video w-full bg-slate-900 relative overflow-hidden">
+                    <div className="aspect-[2/3] w-full bg-slate-900 relative overflow-hidden">
                       {item.posterUrl ? (
                         <img
                           src={item.posterUrl}
@@ -289,8 +290,8 @@ export const ContinueWatching: FC = () => {
                       )}
 
                       <div className="absolute inset-0 bg-slate-950/30 flex items-center justify-center pointer-events-none">
-                        <div className="w-12 h-12 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center shadow-lg shadow-cyan-500/30">
-                          <Play className="w-6 h-6 fill-current translate-x-0.5" />
+                        <div className="w-10 h-10 rounded-full bg-cyan-500 text-slate-950 flex items-center justify-center shadow-lg shadow-cyan-500/30">
+                          <Play className="w-5 h-5 fill-current translate-x-0.5" />
                         </div>
                       </div>
 
@@ -302,7 +303,7 @@ export const ContinueWatching: FC = () => {
                       </div>
                     </div>
 
-                    <div className="p-3">
+                    <div className="p-2">
                       <h3 className="text-sm font-semibold text-slate-200 line-clamp-1">
                         {item.title}
                       </h3>
@@ -316,7 +317,7 @@ export const ContinueWatching: FC = () => {
 
                   {/* Sibling of the link: a button inside an anchor is invalid
                       HTML and makes click-through handling unreliable. */}
-                  <div className="absolute inset-x-0 top-0 aspect-video pointer-events-none">
+                  <div className="absolute inset-x-0 top-0 aspect-[2/3] pointer-events-none">
                     <button
                       type="button"
                       onClick={handleRemove}
@@ -348,12 +349,12 @@ export const ContinueWatching: FC = () => {
               const nextEp = item.nextEpisode;
               const nextUrl = `/tv/${item.id}/season/${nextEp.seasonNumber}/episode/${nextEp.episodeNumber}`;
               cards.push(
-                <div key={`cw_next_${item.id}_${nextEp.seasonNumber}_${nextEp.episodeNumber}`} className="group relative w-36 sm:w-40 md:w-44 lg:w-48 shrink-0 snap-start">
+                <div key={`cw_next_${item.id}_${nextEp.seasonNumber}_${nextEp.episodeNumber}`} className={`group relative ${HOME_CARD_WIDTH} shrink-0 snap-start`}>
                   <Link
                     to={nextUrl}
                     className="relative bg-slate-800/40 rounded-xl overflow-hidden border-2 border-cyan-500/50 hover:border-cyan-400 transition-all flex flex-col"
                   >
-                    <div className="aspect-video w-full bg-slate-900 relative overflow-hidden flex items-center justify-center">
+                    <div className="aspect-[2/3] w-full bg-slate-900 relative overflow-hidden flex items-center justify-center">
                       {item.posterUrl ? (
                         <img
                           src={item.posterUrl}
@@ -367,8 +368,8 @@ export const ContinueWatching: FC = () => {
                       )}
 
                       <div className="absolute inset-0 bg-slate-950/40 flex items-center justify-center pointer-events-none">
-                        <div className="w-12 h-12 rounded-full bg-cyan-400 text-slate-950 flex items-center justify-center shadow-lg shadow-cyan-500/30">
-                          <Play className="w-6 h-6 fill-current translate-x-0.5" />
+                        <div className="w-10 h-10 rounded-full bg-cyan-400 text-slate-950 flex items-center justify-center shadow-lg shadow-cyan-500/30">
+                          <Play className="w-5 h-5 fill-current translate-x-0.5" />
                         </div>
                       </div>
 
@@ -381,7 +382,7 @@ export const ContinueWatching: FC = () => {
                       </div>
                     </div>
 
-                    <div className="p-3">
+                    <div className="p-2">
                       <h3 className="text-sm font-semibold text-slate-200 line-clamp-1">
                         {item.title}
                       </h3>
@@ -392,7 +393,7 @@ export const ContinueWatching: FC = () => {
                     </div>
                   </Link>
 
-                  <div className="absolute inset-x-0 top-0 aspect-video pointer-events-none">
+                  <div className="absolute inset-x-0 top-0 aspect-[2/3] pointer-events-none">
                     <button
                       type="button"
                       onClick={handleRemove}

@@ -5,6 +5,7 @@ import { getWatchlist, updateWatchlistPoster, updateWatchlistRating } from '../u
 import { getPosterUrl, getRatingUrl } from '../utils/posters';
 import { Bookmark } from 'lucide-react';
 import { MediaCard } from './MediaCard';
+import { HOME_CARD_WIDTH } from './cardSize';
 
 /**
  * "My List" — titles the user bookmarked. Shown only when non-empty so the
@@ -61,9 +62,9 @@ export const MyList: FC = () => {
           <Bookmark className="w-6 h-6 text-cyan-400" />
           <h2 className="text-xl font-bold text-white tracking-tight">My List</h2>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i}>
+        <div className="flex flex-wrap gap-3">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className={`${HOME_CARD_WIDTH} shrink-0`}>
               <div className="aspect-[2/3] w-full bg-slate-800/60 rounded-xl animate-pulse mb-2" />
               <div className="h-3 w-3/4 bg-slate-800/60 rounded animate-pulse" />
             </div>
@@ -82,19 +83,20 @@ export const MyList: FC = () => {
         <h2 className="text-xl font-bold text-white tracking-tight">My List</h2>
       </div>
 
-      <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 xl:grid-cols-6 2xl:grid-cols-7 gap-4">
+      <div className="flex flex-wrap gap-3">
         {items.map((item) => (
-          <MediaCard
-            key={item.id}
-            item={{
-              id: item.id,
-              title: item.title,
-              type: item.type,
-              year: item.year,
-              posterUrl: item.posterUrl,
-              rating: item.rating,
-            }}
-          />
+          <div key={item.id} className={`${HOME_CARD_WIDTH} shrink-0`}>
+            <MediaCard
+              item={{
+                id: item.id,
+                title: item.title,
+                type: item.type,
+                year: item.year,
+                posterUrl: item.posterUrl,
+                rating: item.rating,
+              }}
+            />
+          </div>
         ))}
       </div>
     </section>

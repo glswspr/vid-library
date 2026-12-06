@@ -2,6 +2,7 @@ import { useRef, useMemo, memo, type ReactNode } from 'react';
 import type { MediaItem } from '../types';
 import { MediaCard } from './MediaCard';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { HOME_CARD_WIDTH } from './cardSize';
 
 interface MediaRowProps {
   title: string;
@@ -20,7 +21,7 @@ export const MediaRow = memo(function MediaRow({ title, items, icon, emptyMessag
   };
 
   const renderedItems = useMemo(() => items.map((item) => (
-    <div key={item.id} className="w-36 sm:w-40 md:w-44 lg:w-48 shrink-0">
+    <div key={item.id} className={`${HOME_CARD_WIDTH} shrink-0`}>
       <MediaCard item={item} />
     </div>
   )), [items]);
@@ -61,7 +62,7 @@ export const MediaRow = memo(function MediaRow({ title, items, icon, emptyMessag
         <div className="relative">
           <div
             ref={scrollerRef}
-            className="flex gap-4 overflow-x-auto pb-2 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+            className="flex gap-3 overflow-x-auto pb-2 -mx-4 sm:-mx-6 lg:-mx-8 px-4 sm:px-6 lg:px-8 scroll-smooth [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
           >
             {renderedItems}
           </div>

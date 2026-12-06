@@ -1,6 +1,6 @@
 import type { FC, ChangeEvent, KeyboardEvent } from 'react';
 import { useEffect, useState, useRef, useCallback } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { Film, Search, X, Loader2, Clock } from 'lucide-react';
 import { SettingsMenu } from '../components/SettingsMenu';
 import { WatchStats } from '../components/WatchStats';
@@ -113,7 +113,10 @@ export const Navbar: FC = () => {
       if (signal.aborted || (e instanceof DOMException && e.name === 'AbortError')) return;
       setResults([]);
     } finally {
-      if (!signal.aborted) setIsSearching(false);
+      // Only the request that still owns the abort ref may clear the spinner: a
+      // superseded request must not, and an aborted last request must, or the
+      // spinner would spin forever after a remount.
+      if (abortRef.current === controller) setIsSearching(false);
     }
   }, []);
 
@@ -192,8 +195,18 @@ export const Navbar: FC = () => {
     return () => window.removeEventListener(FOCUS_SEARCH_EVENT, handleFocusSearch);
   }, []);
 
-  // The home page owns `?q=` deep links. Handling the same param here ran the
-  // query twice and rendered two result lists with the same DOM id.
+  // The navbar is the only search field now, so it owns both deep-link forms:
+  // `?q=` runs the query (share links) and `?focus=search` focuses the field.
+  const [searchParams] = useSearchParams();
+  const deepLinkQuery = searchParams.get('q') ?? '';
+  useEffect(() => {
+    if (searchParams.get('focus') === 'search') searchInputRef.current?.focus();
+  }, [searchParams]);
+  useEffect(() => {
+    if (!deepLinkQuery) return;
+    setSearchText(deepLinkQuery);
+    performSearch(deepLinkQuery);
+  }, [deepLinkQuery, performSearch]);
 
   useEffect(() => {
     const debounce = debounceRef;
@@ -281,7 +294,7 @@ export const Navbar: FC = () => {
 
   return (
     <header className="bg-slate-900/90 backdrop-blur border-b border-slate-800 sticky top-0 z-50">
-      <nav aria-label="Main" className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <nav aria-label="Main" className="max-w-[90rem] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center gap-3">
         <Link to="/" className="flex items-center gap-2.5 shrink-0 min-w-0">
           <div className="w-10 h-10 rounded-lg bg-gradient-to-tr from-cyan-600 to-blue-600 flex items-center justify-center shadow-lg shadow-cyan-500/20 shrink-0">
             <Film className="w-5 h-5 text-white" />
@@ -291,7 +304,16 @@ export const Navbar: FC = () => {
           </span>
         </Link>
 
-        <div className="flex items-center gap-2 shrink-0">
+        {/* YouTube layout: the search field owns the middle of the bar. */}
+        {!isNarrow && (
+          <div className="flex-1 min-w-0 flex justify-center px-2">
+            <div className="w-full max-w-2xl">
+              {renderSearchBox('w-full')}
+            </div>
+          </div>
+        )}
+
+        <div className="flex items-center gap-2 shrink-0 ml-auto">
           <WatchStats />
 
           <Link
@@ -302,7 +324,7 @@ export const Navbar: FC = () => {
             <Clock className="w-5 h-5" />
           </Link>
 
-          {isNarrow ? (
+          {isNarrow && (
             <button
               type="button"
               onClick={() => setSearchOpen((open) => !open)}
@@ -316,8 +338,6 @@ export const Navbar: FC = () => {
             >
               {searchOpen ? <X className="w-5 h-5" /> : <Search className="w-5 h-5" />}
             </button>
-          ) : (
-            renderSearchBox('w-56 sm:w-64')
           )}
 
           <SettingsMenu />

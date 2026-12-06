@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import type { FC } from 'react';
 import type { MediaItem } from '../types';
 import { fetchSimilarMovies, fetchSimilarTVShows } from '../services/catalog';
+import { HOME_CARD_WIDTH } from './cardSize';
 import { MediaRow } from './MediaRow';
 import { Skeleton } from './Skeleton';
 import { Sparkles } from 'lucide-react';
@@ -43,9 +44,9 @@ export const MoreLikeThis: FC<MoreLikeThisProps> = ({ media }) => {
           <Sparkles className="w-6 h-6 text-cyan-400" />
           <h2 className="text-xl font-bold text-white tracking-tight">More Like This</h2>
         </div>
-        <div className="flex gap-4 overflow-hidden">
-          {Array.from({ length: 5 }).map((_, i) => (
-            <div key={i} className="w-36 sm:w-40 md:w-44 lg:w-48 shrink-0">
+        <div className="flex gap-3 overflow-hidden">
+          {Array.from({ length: 8 }).map((_, i) => (
+            <div key={i} className={`${HOME_CARD_WIDTH} shrink-0`}>
               <Skeleton className="aspect-[2/3] w-full" />
               <Skeleton className="h-4 w-3/4 mt-3" />
             </div>

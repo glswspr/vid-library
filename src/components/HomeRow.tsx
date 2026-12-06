@@ -6,6 +6,7 @@ import { loadRow } from '../services/rows';
 import { MediaRow } from './MediaRow';
 import { Skeleton } from './Skeleton';
 import { Film, Tv, Sparkles } from 'lucide-react';
+import { HOME_CARD_WIDTH } from './cardSize';
 
 interface HomeRowProps {
   def: HomeRowDef;
@@ -74,9 +75,9 @@ export const HomeRow: FC<HomeRowProps> = ({ def, getExcludeIds, onLoaded }) => {
       {(state === 'idle' || state === 'loading') && (
         <section className="mb-12" aria-busy="true" aria-label={`${def.title} loading`}>
           <Skeleton className="w-56 h-7 mb-4" />
-          <div className="flex gap-4 overflow-hidden">
-            {Array.from({ length: 6 }).map((_, i) => (
-              <div key={i} className="w-36 sm:w-40 md:w-44 lg:w-48 shrink-0">
+          <div className="flex gap-3 overflow-hidden">
+            {Array.from({ length: 8 }).map((_, i) => (
+              <div key={i} className={`${HOME_CARD_WIDTH} shrink-0`}>
                 <Skeleton className="aspect-[2/3] w-full" />
                 <Skeleton className="h-4 w-3/4 mt-3" />
               </div>

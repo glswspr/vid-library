@@ -4,6 +4,7 @@ import type { MediaItem } from '../types';
 import { fetchTrendingMovies, fetchTrendingTVShows } from '../services/catalog';
 import { useSettings } from '../hooks/useSettings';
 import { MediaCard } from './MediaCard';
+import { HOME_CARD_WIDTH } from './cardSize';
 import { Skeleton } from './Skeleton';
 import { Film, Tv, ChevronLeft, ChevronRight } from 'lucide-react';
 
@@ -53,9 +54,9 @@ export const Trending: FC = () => {
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-6">
           {Array.from({ length: 2 }).map((_, col) => (
-            <div key={col} className="flex gap-4 overflow-hidden">
+            <div key={col} className="flex gap-3 overflow-hidden">
               {Array.from({ length: 5 }).map((_, i) => (
-                <div key={i} className="w-[calc((100%-2rem)/3)] shrink-0">
+                <div key={i} className={`${HOME_CARD_WIDTH} shrink-0`}>
                   <Skeleton className="aspect-[2/3] w-full" />
                   <Skeleton className="h-4 w-3/4 mt-3" />
                 </div>
@@ -107,10 +108,10 @@ export const Trending: FC = () => {
             </div>
             <div
               ref={movieScrollerRef}
-              className="flex gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex gap-3 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {movies.map((item) => (
-                <div key={item.id} className="w-[calc((100%-2rem)/3)] shrink-0 snap-start">
+                <div key={item.id} className={`${HOME_CARD_WIDTH} shrink-0 snap-start`}>
                   <MediaCard item={item} />
                 </div>
               ))}
@@ -145,10 +146,10 @@ export const Trending: FC = () => {
             </div>
             <div
               ref={showScrollerRef}
-              className="flex gap-4 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+              className="flex gap-3 overflow-x-auto pb-2 scroll-smooth snap-x snap-mandatory [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
             >
               {shows.map((item) => (
-                <div key={item.id} className="w-[calc((100%-2rem)/3)] shrink-0 snap-start">
+                <div key={item.id} className={`${HOME_CARD_WIDTH} shrink-0 snap-start`}>
                   <MediaCard item={item} />
                 </div>
               ))}
