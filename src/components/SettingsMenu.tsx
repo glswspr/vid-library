@@ -39,6 +39,11 @@ export const SettingsMenu: FC = () => {
       preferredProviders: enabled
         ? [...settings.preferredProviders, id]
         : settings.preferredProviders.filter((pid) => pid !== id),
+      // Removing is deliberate, so remember it; otherwise the next load would
+      // append the server again as "new".
+      removedProviders: enabled
+        ? settings.removedProviders.filter((pid) => pid !== id)
+        : [...new Set([...settings.removedProviders, id])],
     });
   };
 
@@ -221,7 +226,10 @@ export const SettingsMenu: FC = () => {
                   const missing = (Object.keys(PROVIDERS) as ProviderId[])
                     .filter((id) => !settings.preferredProviders.includes(id));
                   if (missing.length > 0) {
-                    update({ preferredProviders: [...settings.preferredProviders, ...missing] });
+                    update({
+                      preferredProviders: [...settings.preferredProviders, ...missing],
+                      removedProviders: [],
+                    });
                   }
                 }}
                 className="mt-1.5 text-[11px] text-cyan-400 hover:text-cyan-300 underline decoration-cyan-700 underline-offset-2 cursor-pointer"

@@ -2,6 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { getSettings, saveSettings, resolveDefaultProvider, setShowDefaultProvider } from './settings';
 import { rememberProvider } from './storage';
 import { PROVIDER_IDS } from '../providers/ids';
+import type { ProviderId } from '../types';
+
+/** A stored order followed by every live server it predates. */
+function withUnseen(order: ProviderId[]): ProviderId[] {
+  return [...order, ...PROVIDER_IDS.filter((id) => !order.includes(id))];
+}
 
 describe('settings defaults', () => {
   it('starts on VidPrime', () => {
@@ -35,7 +41,7 @@ describe('legacy settings migration', () => {
       preferredProviders: ['vidrock', 'vidlink', 'streamx', 'vidsrc', 'vidprime'],
     }));
     const settings = getSettings();
-    expect(settings.preferredProviders).toEqual(['vidlink', 'vidsrc', 'vidprime']);
+    expect(settings.preferredProviders).toEqual(withUnseen(['vidlink', 'vidsrc', 'vidprime']));
     // The stored default was a dead server, so it resets instead of stranding
     // the player on a frame that cannot load.
     expect(settings.defaultProvider).toBe('vidprime');
@@ -47,8 +53,20 @@ describe('legacy settings migration', () => {
       preferredProviders: ['vidprime', 'vidlink'],
     }));
     const settings = getSettings();
-    expect(settings.preferredProviders).toEqual(['vidprime', 'vidlink']);
+    expect(settings.preferredProviders).toEqual(withUnseen(['vidprime', 'vidlink']));
     expect(settings.defaultProvider).toBe('vidprime');
+  });
+
+  it('does not re-add a server the user removed on purpose', () => {
+    localStorage.setItem('vid_library_settings', JSON.stringify({
+      preferredProviders: ['vidprime', 'vidlink'],
+      removedProviders: ['vixsrc', 'vidfast'],
+    }));
+    const settings = getSettings();
+    expect(settings.preferredProviders).not.toContain('vixsrc');
+    expect(settings.preferredProviders).not.toContain('vidfast');
+    // A server the order simply predates is still appended.
+    expect(settings.preferredProviders).toContain('vidnest');
   });
 
   it('drops pins on servers that no longer play', () => {

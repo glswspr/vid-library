@@ -12,6 +12,13 @@ export interface AppSettings {
   genreRows: number[];
   /** Ordered list of preferred provider IDs (high to low priority). If empty, uses default fallback order. */
   preferredProviders: ProviderId[];
+  /**
+   * Servers the user removed from the list on purpose. A server the app ships
+   * but the stored order does not name is appended automatically, so a new
+   * release is visible without touching Settings; this list is what keeps a
+   * deliberate removal removed.
+   */
+  removedProviders: ProviderId[];
   /** UI color scheme. */
   theme: 'dark' | 'light';
   /** Explicit per-show server pins keyed by media id. Wins over everything else. */
@@ -49,6 +56,7 @@ const DEFAULTS: AppSettings = {
   englishOnly: true,
   genreRows: [28, 35, 878], // Action, Comedy, Science Fiction
   preferredProviders: [...PROVIDER_IDS],
+  removedProviders: [],
   theme: 'dark',
   showDefaultProviders: {},
 };
@@ -117,12 +125,23 @@ function readSettings(): AppSettings {
     const storedPreferred = stored === null
       ? DEFAULTS.preferredProviders
       : stored.filter(isProviderId);
+    const removedProviders = Array.isArray(parsed.removedProviders)
+      ? parsed.removedProviders.filter(isProviderId)
+      : [];
 
     // Keep the user's own order, minus servers that no longer play. An order
-    // that loses every entry falls back to the defaults.
-    const preferredProviders = untouchedOrder || storedPreferred.length === 0
+    // that loses every entry falls back to the defaults. A server the app ships
+    // that the order predates is appended, unless the user removed it on
+    // purpose, so a newly added server shows up without a Settings visit.
+    const baseOrder = untouchedOrder || storedPreferred.length === 0
       ? DEFAULTS.preferredProviders
       : storedPreferred;
+    const addedSince = PROVIDER_IDS.filter(
+      (id) => !baseOrder.includes(id) && !removedProviders.includes(id),
+    );
+    const preferredProviders = addedSince.length > 0
+      ? [...baseOrder, ...addedSince]
+      : baseOrder;
 
     const storedDefault = isValidProvider(parsed.defaultProvider);
     // A default pointing at a server that no longer exists would leave the
@@ -136,6 +155,7 @@ function readSettings(): AppSettings {
       englishOnly: typeof parsed.englishOnly === 'boolean' ? parsed.englishOnly : DEFAULTS.englishOnly,
       genreRows: sanitizeGenreRows(parsed.genreRows),
       preferredProviders,
+      removedProviders,
       theme: isValidTheme(parsed.theme) ?? DEFAULTS.theme,
       showDefaultProviders: sanitizeShowDefaultProviders(parsed.showDefaultProviders),
     };
