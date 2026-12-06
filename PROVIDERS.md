@@ -217,7 +217,7 @@ automatic fallback cannot detect it and the server arrows are the way out.
 
 | Server | Last known domain | Why it was dropped |
 | :--- | :--- | :--- |
-| Peachify | `peachify.net` | Its player refuses a framed embed ("Sandbox Detected"), so it cannot play inside the app. |
+| Peachify | `peachify.net` | Its player reports "Sandbox Detected" when framed in the owner's browser, so it cannot be relied on as a server. |
 
 ---
 
