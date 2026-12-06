@@ -38,6 +38,8 @@ const LEGACY_PREFERRED_ORDERS: readonly (readonly string[])[] = [
   ['vidrock', 'vidapi', 'videasy', 'peachify', 'vidsrc', 'vidcore', 'vidzee', 'mapple', 'm111', 'streamx'],
   ['m111', 'streamx', 'vidrock', 'vidapi', 'videasy', 'peachify', 'vidsrc', 'vidcore', 'vidzee', 'mapple'],
   ['vidprime', 'vixsrc', 'vidnest', 'vidlink', 'peachify', 'vidcore'],
+  // The default before VidFast and VidSrcWTF were added.
+  ['vidprime', 'vixsrc', 'vidnest', 'vidlink', 'vidsrc', 'mapple', 'vidzee', 'vidcore', 'peachify', 'vidapi', 'm111'],
 ];
 
 const DEFAULTS: AppSettings = {

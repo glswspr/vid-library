@@ -214,6 +214,22 @@ export const SettingsMenu: FC = () => {
               </select>
             )}
 
+            {availableProviders.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  const missing = (Object.keys(PROVIDERS) as ProviderId[])
+                    .filter((id) => !settings.preferredProviders.includes(id));
+                  if (missing.length > 0) {
+                    update({ preferredProviders: [...settings.preferredProviders, ...missing] });
+                  }
+                }}
+                className="mt-1.5 text-[11px] text-cyan-400 hover:text-cyan-300 underline decoration-cyan-700 underline-offset-2 cursor-pointer"
+              >
+                Add all {availableProviders.length} missing server{availableProviders.length === 1 ? '' : 's'}
+              </button>
+            )}
+
             <button
               type="button"
               onClick={clearTitleAvailability}
