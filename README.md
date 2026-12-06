@@ -6,7 +6,7 @@ A clean, lightweight, publicly accessible web application for browsing movies an
 
 ## Key Features
 
-- **Eleven embed servers**: VidPrime, VixSrc, VidNest, VidLink, VidSrc, Mapple, VidZee, VidCore, Peachify, VidAPI and 111Movies, each checked playing a movie and a TV episode inside a cross-origin iframe, with manual switching, an editable fallback order, automatic fallback when a server fails, and resume on the three that honour a start position.
+- **Twelve embed servers**: VidPrime, VixSrc, VidNest, VidFast, VidSrcWTF, VidLink, VidSrc, Mapple, VidZee, VidCore, VidAPI and 111Movies, each checked playing a movie and a TV episode inside a cross-origin iframe, with manual switching, an editable fallback order, automatic fallback when a server fails, servers that are disabled for a title they do not carry, and resume on the three that honour a start position.
 - **Downloads**: the player's download menu lists the real MP4/MKV files behind the current episode or movie, with resolution, file size, and a working link. A small Cloudflare Worker resolves and verifies the files, because the upstream CDNs refuse cross-origin reads and require their own Referer.
 - **Per-show server pin**: pin a server for one show and it is used every time you open that show.
 - **Deep-Link SPA Routing**: Shareable, direct-accessible URLs:
@@ -180,7 +180,8 @@ Most of the servers sit behind Cloudflare, and Cloudflare ranges are partly whit
 2. **VixSrc** (`vixsrc.to`) - Cloudflare.
 3. **VidNest** (`vidnest.pro`) - Cloudflare.
 4. **VidLink** (`vidlink.pro`) - Cloudflare.
-5. **VidSrc**, **Mapple**, **VidZee**, **VidCore**, **Peachify**, **VidAPI** and **111Movies** - try them in order, then reorder in Settings.
+4. **VidFast** (`vidfast.in`) - Cloudflare.
+5. **VidSrcWTF** (`vidsrc.wtf`), **VidLink**, **VidSrc**, **Mapple**, **VidZee**, **VidCore**, **VidAPI** and **111Movies** - try them in order, then reorder in Settings.
 
 If no provider loads, the ISP is likely performing deep packet inspection on the embed traffic. The user may need a TLS tunnel or a **VPN with HTTPS obfuscation** (VLESS/Reality, WebSocket tunnel, or Hysteria 2 with obfuscation).
 

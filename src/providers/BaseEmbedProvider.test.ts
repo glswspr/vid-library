@@ -9,6 +9,8 @@ import { mappleProvider } from './MappleProvider';
 import { vidZeeProvider } from './VidZeeProvider';
 import { vidApiProvider } from './VidApiProvider';
 import { m111Provider } from './M111Provider';
+import { vidFastProvider } from './VidFastProvider';
+import { vidSrcWtfProvider } from './VidSrcWtfProvider';
 
 describe('buildEmbedUrl', () => {
   it('uses ? for a template without a query', () => {
@@ -57,6 +59,8 @@ describe('provider embed paths', () => {
     ['VidZee', vidZeeProvider, 'https://player.vidzee.wtf/embed/movie/550', 'https://player.vidzee.wtf/embed/tv/550/2/3'],
     ['VidAPI', vidApiProvider, 'https://vaplayer.ru/embed/movie/550', 'https://vaplayer.ru/embed/tv/550/2/3'],
     ['111Movies', m111Provider, 'https://111movies.net/movie/550', 'https://111movies.net/tv/550/2/3'],
+    ['VidFast', vidFastProvider, 'https://vidfast.in/movie/550', 'https://vidfast.in/tv/550/2/3'],
+    ['VidSrcWTF', vidSrcWtfProvider, 'https://vidsrc.wtf/api/1/movie/?id=550', 'https://vidsrc.wtf/api/1/tv/?id=550&s=2&e=3'],
   ];
 
   for (const [name, provider, movie, tv] of cases) {

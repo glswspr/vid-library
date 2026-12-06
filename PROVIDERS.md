@@ -14,18 +14,19 @@ browser inside a cross-origin iframe, for a movie and for a TV episode, on
 | 1 | VidPrime | `vidprime.top` | `startAt` | Started first time for every title tried. |
 | 2 | VixSrc | `vixsrc.to` | `startAt` | TMDB or IMDB id. |
 | 3 | VidNest | `vidnest.pro` | `t` | The only server that accepts inbound `postMessage` commands. |
-| 4 | VidLink | `vidlink.pro` | none | Its own player keeps progress; `startAt` is ignored. |
-| 5 | VidSrc | `vidsrc.to` | none | Walks to `vidsrc.sh` and its CDN host before playing. |
-| 6 | Mapple | `mappletv.uk` | none | Redirects to `mapple.fun`. |
-| 7 | VidZee | `player.vidzee.wtf` | none | Frames and plays; the earlier `X-Frame-Options` block is gone. |
-| 8 | VidCore | `vidcore.io` | none | A few titles answer "(555) OOPS" instead of a stream. |
-| 9 | Peachify | `peachify.net` | none | `peachify.top` is dead; `.net` is live. |
-| 10 | VidAPI | `vaplayer.ru` | none | Needs a one-time gate pass on `vaplayer.ru` before an embed plays. |
-| 11 | 111Movies | `111movies.net` | none | Player host shows a Cloudflare check before the stream. |
+| 4 | VidFast | `vidfast.in` | none | Verified 2026-12-06; `vidfast.pro` is the same player. |
+| 5 | VidSrcWTF | `vidsrc.wtf` | none | Separate service from VidSrc, own CDN. Ad banner above the player. |
+| 6 | VidLink | `vidlink.pro` | none | Its own player keeps progress; `startAt` is ignored. |
+| 7 | VidSrc | `vidsrc.to` | none | Walks to `vidsrc.sh` and its CDN host before playing. |
+| 8 | Mapple | `mappletv.uk` | none | Redirects to `mapple.fun`. |
+| 9 | VidZee | `player.vidzee.wtf` | none | Frames and plays; the earlier `X-Frame-Options` block is gone. |
+| 10 | VidCore | `vidcore.io` | none | A few titles answer "(555) OOPS" instead of a stream. |
+| 11 | VidAPI | `vaplayer.ru` | none | Needs a one-time gate pass on `vaplayer.ru` before an embed plays. |
+| 12 | 111Movies | `111movies.net` | none | Player host shows a Cloudflare check before the stream. |
 
 ---
 
-## 1. VidPrime (`https://vidprime.top`)
+## VidPrime (`https://vidprime.top`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -42,7 +43,7 @@ browser inside a cross-origin iframe, for a movie and for a TV episode, on
 
 ---
 
-## 2. VixSrc (`https://vixsrc.to`)
+## VixSrc (`https://vixsrc.to`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -63,7 +64,7 @@ Events: `PLAYER_EVENT` with `event` in `play`, `pause`, `seeked`, `ended`,
 
 ---
 
-## 3. VidNest (`https://vidnest.pro`)
+## VidNest (`https://vidnest.pro`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -87,7 +88,33 @@ which no other shipped server does.
 
 ---
 
-## 4. VidLink (`https://vidlink.pro`)
+## VidFast (`https://vidfast.in`)
+
+| Kind | URL |
+| :--- | :--- |
+| Movie | `GET https://vidfast.in/movie/{tmdbId}` |
+| TV | `GET https://vidfast.in/tv/{tmdbId}/{season}/{episode}` |
+
+Numeric TMDB id only. Verified playing a movie and a TV episode inside a
+cross-origin iframe on 2026-12-06. `vidfast.pro` serves the same player from the
+same CDN and is the mirror if `.in` stops resolving.
+
+---
+
+## VidSrcWTF (`https://vidsrc.wtf`)
+
+| Kind | URL |
+| :--- | :--- |
+| Movie | `GET https://vidsrc.wtf/api/1/movie/?id={tmdbId}` |
+| TV | `GET https://vidsrc.wtf/api/1/tv/?id={tmdbId}&s={season}&e={episode}` |
+
+Numeric TMDB id only, passed as a query parameter. A separate service from
+`vidsrc.to`, with its own CDN. Verified playing a movie and a TV episode on
+2026-12-06. The player shows an ad banner above the video.
+
+---
+
+## VidLink (`https://vidlink.pro`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -103,7 +130,7 @@ first.
 
 ---
 
-## 5. VidSrc (`https://vidsrc.to`)
+## VidSrc (`https://vidsrc.to`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -116,7 +143,7 @@ Verified playing both a movie and a TV episode with subtitles.
 
 ---
 
-## 6. Mapple (`https://mappletv.uk`)
+## Mapple (`https://mappletv.uk`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -128,7 +155,7 @@ request gets `403`; a framed browser gets the player.
 
 ---
 
-## 7. VidZee (`https://player.vidzee.wtf`)
+## VidZee (`https://player.vidzee.wtf`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -140,7 +167,7 @@ no `X-Frame-Options`, so it frames fine.
 
 ---
 
-## 8. VidCore (`https://vidcore.io`)
+## VidCore (`https://vidcore.io`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -158,20 +185,7 @@ Parameters: `autoplay`, `theme`, `color`, `lang`, `title`, `poster`,
 
 ---
 
-## 9. Peachify (`https://peachify.net`)
-
-| Kind | URL |
-| :--- | :--- |
-| Movie | `GET https://peachify.net/movie/{tmdbId}` |
-| TV | `GET https://peachify.net/tv/{tmdbId}/{season}/{episode}` |
-
-Numeric TMDB id only. `peachify.top` returns Cloudflare `523`; `.net` is live.
-Documents `autoplay` and `startAt` and honours neither, so the app sends no
-position. Subtitles are switched inside the player.
-
----
-
-## 10. VidAPI (`https://vaplayer.ru`)
+## VidAPI (`https://vaplayer.ru`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -185,7 +199,7 @@ pass had happened.
 
 ---
 
-## 11. 111Movies (`https://111movies.net`)
+## 111Movies (`https://111movies.net`)
 
 | Kind | URL |
 | :--- | :--- |
@@ -196,6 +210,32 @@ Redirects to the player at `player.vidmario.net`. TMDB id only. The player
 shows a Cloudflare check before the stream and shows the title while it waits,
 so a viewer can pass it with one click. It never posts an error, so the app's
 automatic fallback cannot detect it and the server arrows are the way out.
+
+---
+
+## Servers removed on 2026-12-06
+
+| Server | Last known domain | Why it was dropped |
+| :--- | :--- | :--- |
+| Peachify | `peachify.net` | Its player refuses a framed embed ("Sandbox Detected"), so it cannot play inside the app. |
+
+---
+
+## Candidates checked and rejected on 2026-12-06
+
+Each URL was loaded inside a cross-origin iframe in Chrome. "No stream" means
+the player stayed on a loading screen after a click, with no `<video>` element.
+
+| Candidate | Why it was rejected |
+| :--- | :--- |
+| `videasy.net`, `player.videasy.net`, `vidking.net`, `hexa.watch`, `rivestream.org`, `moviesapi.club`, `2embed.skin`, `vidsrc.wiki`, `videoplayer.tel`, `superembed.app` | DNS does not resolve. |
+| `vidbinge.dev`, `embedmaster.link`, `multiembed.mov`, `embed.su`, `vidsrc.in`, `vidsrc.pro`, `vidsrc.icu`, `nontongo.win`, `bingeapi.st` | The embed refuses to be framed. |
+| `player.smashy.stream` | TLS certificate does not match the host. |
+| `2embed.cc`, `2embed.to`, `autoembed.co`, `vidjoy.pro`, `vidplus.to`, `vidlux.xyz`, `vidora.su`, `embedwave.cc`, `viduki.net` | No stream for TMDB 550 after clicking the player. |
+| `vidsrc.mov`, `vidsrc.win`, `vidsrc.stream`, `vidsrc.cc`, `vidsrc.dev`, `vidcloud.pro` | No stream, 403, or a parked domain. |
+| `flicky.host` | Proxies to `player.vidzee.wtf`, so it is VidZee under another name. |
+| `vidsrc.pm` | Redirects to `vidprime.top`, so it is VidPrime under another name. |
+| `vidsrc.su` | Plays, but from VidPrime's own CDN, so it adds no coverage. |
 
 ---
 

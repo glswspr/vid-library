@@ -34,3 +34,6 @@ worker/.wrangler
 
 graphify-out/
 
+
+# Playwright MCP session output
+.playwright-mcp/

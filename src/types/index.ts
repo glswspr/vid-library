@@ -1,5 +1,5 @@
 export type MediaType = 'movie' | 'tv';
-export type ProviderId = 'vidprime' | 'vixsrc' | 'vidnest' | 'vidlink' | 'peachify' | 'vidcore' | 'mapple' | 'vidsrc' | 'vidzee' | 'vidapi' | 'm111';
+export type ProviderId = 'vidprime' | 'vixsrc' | 'vidnest' | 'vidfast' | 'vidwtf' | 'vidlink' | 'vidcore' | 'mapple' | 'vidsrc' | 'vidzee' | 'vidapi' | 'm111';
 export type SubtitleLang = 'off' | 'en' | 'sv' | 'fa';
 
 export interface MediaItem {

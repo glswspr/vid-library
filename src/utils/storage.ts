@@ -1,4 +1,4 @@
-import type { ProviderId, WatchlistItem, WatchProgress } from '../types';
+import type { MediaType, ProviderId, WatchlistItem, WatchProgress } from '../types';
 import { PROGRESS_FLUSH_DELAY_MS, PROVIDER_MEMORY_MAX_ENTRIES } from '../constants';
 import { PROVIDER_IDS, isProviderId } from '../providers/ids';
 
@@ -27,6 +27,7 @@ const KEYS = {
   WATCHLIST: 'vid_library_watchlist_v1',
   PROVIDER_MEMORY: 'vid_library_provider_memory_v1',
   HEALTH: 'vid_library_server_health',
+  AVAILABILITY: 'vid_library_provider_availability_v1',
 };
 
 // Embeds fall back in the order the user sets in Settings. When nothing is set,
@@ -95,6 +96,102 @@ function readProviderMemory(): Record<string, ProviderId> {
 export function getProviderFallbackOrder(preferred: ProviderId[] = []): ProviderId[] {
   const chosen = preferred.filter((id) => isProviderId(id));
   return chosen.length > 0 ? chosen : [...PROVIDER_IDS];
+}
+
+// Per-title server availability.
+//
+// A client cannot probe an embed host directly: CORS hides the response and
+// the page answers 200 even when it has no stream. The signal instead comes
+// from the player itself — a provider that reports "Content Not Found" is
+// marked missing for that title, and real playback marks it available. Reads
+// are one localStorage lookup, so opening a title costs no network time.
+
+/** How long a recorded result is trusted before the server is tried again. */
+const AVAILABILITY_TTL_MS = 7 * 24 * 60 * 60 * 1000;
+/** Titles kept in the map; oldest drop first. */
+const AVAILABILITY_MAX_TITLES = 400;
+
+export type ProviderAvailability = 'ok' | 'missing';
+
+interface AvailabilityEntry {
+  state: ProviderAvailability;
+  at: number;
+}
+
+type AvailabilityFile = Record<string, Record<string, AvailabilityEntry>>;
+
+function availabilityKey(type: MediaType, id: string): string {
+  return `${type}:${id}`;
+}
+
+function readAvailability(): AvailabilityFile {
+  return readJson<AvailabilityFile>(KEYS.AVAILABILITY, {});
+}
+
+/** Latest timestamp in one title's entry, used for pruning. */
+function newestAt(entry: Record<string, AvailabilityEntry>): number {
+  let newest = 0;
+  for (const value of Object.values(entry)) {
+    if (value && typeof value.at === 'number' && value.at > newest) newest = value.at;
+  }
+  return newest;
+}
+
+/** Fresh (non-expired) availability for one title. */
+export function getTitleAvailability(
+  type: MediaType,
+  id: string,
+): Partial<Record<ProviderId, ProviderAvailability>> {
+  const entry = readAvailability()[availabilityKey(type, id)];
+  const out: Partial<Record<ProviderId, ProviderAvailability>> = {};
+  if (!entry) return out;
+  const now = Date.now();
+  for (const [provider, value] of Object.entries(entry)) {
+    if (!isProviderId(provider) || !value || typeof value.at !== 'number') continue;
+    if (now - value.at > AVAILABILITY_TTL_MS) continue;
+    out[provider] = value.state;
+  }
+  return out;
+}
+
+/**
+ * Record what one server did for one title. Writing the same value twice in a
+ * minute is ignored so a progress event every second cannot churn storage.
+ */
+export function recordTitleAvailability(
+  type: MediaType,
+  id: string,
+  provider: ProviderId,
+  state: ProviderAvailability,
+): void {
+  if (!isProviderId(provider)) return;
+  const key = availabilityKey(type, id);
+  const file = readAvailability();
+  const existing = file[key]?.[provider];
+  if (existing && existing.state === state && Date.now() - existing.at < 60_000) return;
+
+  const entry = file[key] ?? {};
+  entry[provider] = { state, at: Date.now() };
+  file[key] = entry;
+
+  const now = Date.now();
+  for (const title of Object.keys(file)) {
+    if (newestAt(file[title]) < now - AVAILABILITY_TTL_MS) delete file[title];
+  }
+  const keys = Object.keys(file);
+  if (keys.length > AVAILABILITY_MAX_TITLES) {
+    keys.sort((a, b) => newestAt(file[b]) - newestAt(file[a]));
+    for (const drop of keys.slice(AVAILABILITY_MAX_TITLES)) delete file[drop];
+  }
+
+  writeJson(KEYS.AVAILABILITY, file);
+  window.dispatchEvent(new Event('provider-availability-changed'));
+}
+
+/** Drop every recorded per-title result, so disabled servers are retried. */
+export function clearTitleAvailability(): void {
+  writeJson(KEYS.AVAILABILITY, {});
+  window.dispatchEvent(new Event('provider-availability-changed'));
 }
 
 export function rememberProvider(mediaId: string, provider: ProviderId): void {

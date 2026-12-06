@@ -5,7 +5,8 @@ const imdbToTmdbCache = new Map<string, string | null>();
 /**
  * Resolve an IMDB id (tt...) to a numeric TMDB id. Already-numeric ids pass
  * through unchanged. Used by providers that only accept numeric TMDB ids
- * (Peachify, Videoasy).
+ * (VidPrime, VixSrc, VidNest, VidLink and the players built on the shared
+ * embed helper).
  */
 export async function resolveTmdbId(id: string): Promise<string | null> {
   // Already numeric — use directly.

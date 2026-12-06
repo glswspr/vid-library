@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef, useCallback } from 'react';
+import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { FC } from 'react';
 import type { MediaItem } from '../types';
-import { getProvider } from '../providers';
+import { getProvider, PROVIDERS } from '../providers';
 import {
   getProviderFallbackOrder,
   rememberProvider,
@@ -9,7 +9,10 @@ import {
   getWatchProgress,
   recordServerSuccess,
   recordServerFailure,
+  getTitleAvailability,
+  recordTitleAvailability,
 } from '../utils/storage';
+import type { ProviderAvailability } from '../utils/storage';
 import { useSettings } from '../hooks/useSettings';
 import {
   resolveDefaultProvider,
@@ -32,19 +35,13 @@ interface VideoPlayerProps {
   onAutoNext?: () => void;
 }
 
-const PROVIDER_NAMES: Record<ProviderId, string> = {
-  vidprime: 'VidPrime',
-  vixsrc: 'VixSrc',
-  vidnest: 'VidNest',
-  vidlink: 'VidLink',
-  vidsrc: 'VidSrc',
-  mapple: 'Mapple',
-  vidzee: 'VidZee',
-  vidcore: 'VidCore',
-  peachify: 'Peachify',
-  vidapi: 'VidAPI',
-  m111: '111Movies',
-};
+/**
+ * Display names come from the provider registry itself, so adding a server in
+ * `src/providers` never needs a second edit here.
+ */
+const PROVIDER_NAMES = Object.fromEntries(
+  Object.entries(PROVIDERS).map(([id, provider]) => [id, provider.name]),
+) as Record<ProviderId, string>;
 
 /** The player box is always 16:9; the sizing effect quotes it every resize. */
 const IFRAME_ASPECT_RATIO = 16 / 9;
@@ -115,12 +112,45 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
   const manualOverrideRef = useRef(false);
   const overrideForIdRef = useRef<string>(media.id);
   const autoFallbackCountRef = useRef(0);
+  // Last availability write, so a progress event every second does not touch
+  // localStorage again.
+  const recordedAvailabilityRef = useRef('');
   // The server arrows walk the user's order, so the label and the arrows can
   // never disagree with Settings.
-  const serverOrder = getProviderFallbackOrder(settings.preferredProviders);
+  const serverOrder = useMemo(
+    () => getProviderFallbackOrder(settings.preferredProviders),
+    [settings.preferredProviders],
+  );
   const currentServerIndex = Math.max(0, serverOrder.indexOf(providerId));
   const currentServerLabel = `Server ${currentServerIndex + 1}`;
   const [serverMenuOpen, setServerMenuOpen] = useState(false);
+
+  // Servers known not to have this title. Read once from localStorage when the
+  // title mounts, so it costs no network time; the player updates it live as
+  // providers answer. Expired entries are simply absent.
+  const [availability, setAvailability] = useState<
+    Partial<Record<ProviderId, ProviderAvailability>>
+  >(() => getTitleAvailability(media.type, media.id));
+
+  useEffect(() => {
+    setAvailability(getTitleAvailability(media.type, media.id));
+  }, [media.id, media.type]);
+
+  useEffect(() => {
+    const refresh = () => setAvailability(getTitleAvailability(media.type, media.id));
+    window.addEventListener('provider-availability-changed', refresh);
+    return () => window.removeEventListener('provider-availability-changed', refresh);
+  }, [media.id, media.type]);
+
+  const missingProviders = new Set<ProviderId>(
+    Object.entries(availability)
+      .filter(([, state]) => state === 'missing')
+      .map(([id]) => id as ProviderId),
+  );
+  const usableOrder = serverOrder.filter((id) => !missingProviders.has(id));
+  // When every server is marked missing the map is stale or the title is new
+  // to all of them, so keep the full list selectable instead of dead-ending.
+  const playableOrder = usableOrder.length > 0 ? usableOrder : serverOrder;
 
   useEffect(() => {
     if (!serverMenuOpen) return;
@@ -153,9 +183,18 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
       manualOverrideRef.current = false;
     }
     if (!manualOverrideRef.current) {
-      setProviderId(resolveDefaultProvider(media.id));
+      const preferred = resolveDefaultProvider(media.id);
+      const known = getTitleAvailability(media.type, media.id);
+      // A pinned or default server that this title lacks would open on an
+      // empty frame; start on the first server that is not known to be missing.
+      if (known[preferred] === 'missing') {
+        const usable = serverOrder.filter((id) => known[id] !== 'missing');
+        setProviderId(usable.length > 0 ? usable[0] : preferred);
+      } else {
+        setProviderId(preferred);
+      }
     }
-  }, [media.id, media.tmdbId, season, episode]);
+  }, [media.id, media.tmdbId, media.type, season, episode, serverOrder]);
 
   const handleProviderChange = useCallback((newProvider: ProviderId, rememberForShow = true) => {
     manualOverrideRef.current = true;
@@ -220,8 +259,8 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
   }, []);
 
   const cycleServer = (dir: 1 | -1) => {
-    const idx = serverOrder.indexOf(providerId);
-    const next = serverOrder[(idx + dir + serverOrder.length) % serverOrder.length];
+    const idx = playableOrder.indexOf(providerId);
+    const next = playableOrder[(idx + dir + playableOrder.length) % playableOrder.length];
     autoFallbackCountRef.current = 0;
     handleProviderChange(next);
   };
@@ -266,6 +305,15 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
       (typeof payload.message === 'string' && payload.message.includes('Content Not Found'));
     if (!isPlayerEvent && !isErrorSignal && rawProgress === null) return;
 
+    // A provider that proves it has this title is remembered as available, and
+    // one that reports Content Not Found is disabled in the server list for it.
+    const availabilityState: ProviderAvailability = isErrorSignal ? 'missing' : 'ok';
+    const availabilityWrite = `${media.id}:${providerId}:${availabilityState}`;
+    if (recordedAvailabilityRef.current !== availabilityWrite) {
+      recordedAvailabilityRef.current = availabilityWrite;
+      recordTitleAvailability(media.type, media.id, providerId, availabilityState);
+    }
+
     if (rawProgress !== null && rawProgress > 0) {
       saveWatchProgress({
         id: media.id,
@@ -297,10 +345,13 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
     if (isErrorSignal) {
       recordServerFailure(providerId);
       const fallbackOrder = getProviderFallbackOrder(settings.preferredProviders);
-      if (autoFallbackCountRef.current < fallbackOrder.length) {
+      const known = getTitleAvailability(media.type, media.id);
+      const usable = fallbackOrder.filter((id) => known[id] !== 'missing');
+      const pool = usable.length > 0 ? usable : fallbackOrder;
+      if (autoFallbackCountRef.current < pool.length) {
         autoFallbackCountRef.current += 1;
-        const current = fallbackOrder.indexOf(providerId);
-        const next = fallbackOrder[(current + 1) % fallbackOrder.length];
+        const current = pool.indexOf(providerId);
+        const next = pool[(current + 1) % pool.length];
         if (next !== providerId) {
           // Automatic fallback is not a user choice — never persist it as
           // this show's default server.
@@ -413,27 +464,44 @@ export const VideoPlayer: FC<VideoPlayerProps> = ({ media, season, episode, hasN
               role="menu"
               className="absolute left-0 right-0 top-full mt-1.5 z-30 max-h-72 overflow-y-auto rounded-xl bg-slate-800 border border-slate-700 shadow-2xl py-1"
             >
-              {serverOrder.map((id, index) => (
-                <button
-                  key={id}
-                  type="button"
-                  role="menuitemradio"
-                  aria-checked={id === providerId}
-                  onClick={() => {
-                    if (id !== providerId) handleProviderChange(id);
-                    setServerMenuOpen(false);
-                  }}
-                  className={`w-full flex items-center gap-3 px-3 py-2.5 text-left text-sm cursor-pointer ${
-                    id === providerId
-                      ? 'bg-cyan-500/15 text-cyan-300'
-                      : 'text-slate-200 hover:bg-slate-700/60'
-                  }`}
-                >
-                  <span className="text-xs text-slate-500 w-14 shrink-0">Server {index + 1}</span>
-                  <span className="font-semibold">{PROVIDER_NAMES[id]}</span>
-                  {id === providerId && <Check className="w-4 h-4 ml-auto" />}
-                </button>
-              ))}
+              {serverOrder.map((id, index) => {
+                const isMissing = missingProviders.has(id);
+                // If nothing is playable the list is stale, so keep every row
+                // clickable rather than trapping the user with no server.
+                const isDisabled = isMissing && usableOrder.length > 0;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    role="menuitemradio"
+                    aria-checked={id === providerId}
+                    aria-disabled={isDisabled || undefined}
+                    disabled={isDisabled}
+                    title={isMissing ? 'This server does not have this title' : undefined}
+                    onClick={() => {
+                      if (isDisabled) return;
+                      if (id !== providerId) handleProviderChange(id);
+                      setServerMenuOpen(false);
+                    }}
+                    className={`w-full flex items-center gap-3 px-3 py-2.5 text-left text-sm ${
+                      isDisabled
+                        ? 'text-slate-500 opacity-50 cursor-not-allowed'
+                        : id === providerId
+                          ? 'bg-cyan-500/15 text-cyan-300 cursor-pointer'
+                          : 'text-slate-200 hover:bg-slate-700/60 cursor-pointer'
+                    }`}
+                  >
+                    <span className="text-xs text-slate-500 w-14 shrink-0">Server {index + 1}</span>
+                    <span className="font-semibold">{PROVIDER_NAMES[id]}</span>
+                    {isMissing && (
+                      <span className="ml-auto text-[10px] uppercase tracking-wide text-slate-500">
+                        Not available
+                      </span>
+                    )}
+                    {!isMissing && id === providerId && <Check className="w-4 h-4 ml-auto" />}
+                  </button>
+                );
+              })}
             </div>
           )}
 

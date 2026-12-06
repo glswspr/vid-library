@@ -3,6 +3,7 @@ import type { FC } from 'react';
 import { Settings, Trash2, X, Server, Globe, ChevronUp, ChevronDown } from 'lucide-react';
 import { useSettings } from '../hooks/useSettings';
 import { clearWatchHistory, removeShowDefaultProvider } from '../utils/settings';
+import { clearTitleAvailability } from '../utils/storage';
 import { getMovieGenres } from '../services/rows';
 import type { Genre } from '../services/rows';
 import { GENRE_ROWS_MAX } from '../constants';
@@ -212,6 +213,14 @@ export const SettingsMenu: FC = () => {
                 ))}
               </select>
             )}
+
+            <button
+              type="button"
+              onClick={clearTitleAvailability}
+              className="mt-2 text-[11px] text-slate-500 hover:text-slate-300 underline decoration-slate-700 underline-offset-2 cursor-pointer"
+            >
+              Forget which servers lacked a title
+            </button>
           </div>
 
           <div className="mb-4">

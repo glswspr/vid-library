@@ -8,9 +8,9 @@ export type ResumeParam = 'startAt' | 't';
 /**
  * Build the iframe URL for one provider.
  *
- * `resumeParam` names the provider's own start-at parameter. VidCore and
- * Peachify document one but ignore it in practice, so they pass `null` and the
- * resume position is left out instead of silently doing nothing.
+ * `resumeParam` names the provider's own start-at parameter. VidCore documents
+ * one but ignores it in practice, so it passes `null` and the resume position is
+ * left out instead of silently doing nothing.
  */
 export function buildEmbedUrl(
   baseUrlTemplate: string,
